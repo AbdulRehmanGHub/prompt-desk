@@ -1,5 +1,8 @@
 import fs from "fs";
 import path from "path";
+import { parseInputFields, type InputField } from "./input-fields";
+
+export type { InputField };
 
 export type PromptItem = {
   id: string;
@@ -10,6 +13,7 @@ export type PromptItem = {
   fileName: string;
   /** Full text starting at ## PROMPT — what gets copied */
   promptBody: string;
+  inputFields: InputField[];
   searchText: string;
 };
 
@@ -47,6 +51,7 @@ function parsePromptFile(
   const whenToUse = whenMatch?.[1]?.trim() ?? "";
   const category = CATEGORY_LABELS[categoryKey] ?? categoryKey;
   const id = `${categoryKey}/${fileName.replace(/\.md$/, "")}`;
+  const inputFields = parseInputFields(promptBody);
 
   return {
     id,
@@ -56,6 +61,7 @@ function parsePromptFile(
     categoryKey,
     fileName,
     promptBody,
+    inputFields,
     searchText: [title, whenToUse, category, promptBody, fileName]
       .join("\n")
       .toLowerCase(),

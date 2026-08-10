@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { fillPromptBody } from "@/lib/input-fields";
 import type { PromptItem } from "@/lib/prompts";
 
 type CategoryOption = { key: string; label: string };
@@ -15,6 +16,8 @@ export function PromptDesk({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [fillId, setFillId] = useState<string | null>(null);
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -27,19 +30,52 @@ export function PromptDesk({
     });
   }, [prompts, query, category]);
 
-  async function copyPrompt(item: PromptItem) {
+  function showToast(message: string, ms = 1800) {
+    setToast(message);
+    window.setTimeout(() => setToast(null), ms);
+  }
+
+  async function writeClipboard(text: string, itemId: string, title: string) {
     try {
-      await navigator.clipboard.writeText(item.promptBody);
-      setCopiedId(item.id);
-      setToast(`Copied: ${item.title}`);
+      await navigator.clipboard.writeText(text);
+      setCopiedId(itemId);
+      showToast(`Copied: ${title}`);
       window.setTimeout(() => {
-        setCopiedId((id) => (id === item.id ? null : id));
-        setToast(null);
+        setCopiedId((id) => (id === itemId ? null : id));
       }, 1800);
     } catch {
-      setToast("Copy failed — select text manually");
-      window.setTimeout(() => setToast(null), 2500);
+      showToast("Copy failed — select text manually", 2500);
     }
+  }
+
+  async function copyRaw(item: PromptItem) {
+    await writeClipboard(item.promptBody, item.id, item.title);
+  }
+
+  async function copyFilled(item: PromptItem) {
+    const text =
+      item.inputFields.length > 0
+        ? fillPromptBody(item.promptBody, item.inputFields, fieldValues)
+        : item.promptBody;
+    await writeClipboard(text, item.id, item.title);
+  }
+
+  function openFill(item: PromptItem) {
+    if (fillId === item.id) {
+      setFillId(null);
+      return;
+    }
+    setFillId(item.id);
+    setOpenId(item.id);
+    const next: Record<string, string> = {};
+    for (const f of item.inputFields) {
+      next[f.id] = fieldValues[f.id] ?? "";
+    }
+    setFieldValues((prev) => ({ ...prev, ...next }));
+  }
+
+  function setField(id: string, value: string) {
+    setFieldValues((prev) => ({ ...prev, [id]: value }));
   }
 
   return (
@@ -49,12 +85,16 @@ export function PromptDesk({
           Personal Prompt Desk
         </p>
         <h1 className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Find a prompt. Copy. Paste into AI.
+          Find a prompt. Fill. Copy. Paste into AI.
         </h1>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
           <li>Type what you need (error, PR, feature, ticket…)</li>
           <li>Click a category if you want to narrow results</li>
-          <li>Click <strong className="text-zinc-800 dark:text-zinc-200">Copy prompt</strong>, then paste in Cursor / ChatGPT / Claude</li>
+          <li>
+            Click{" "}
+            <strong className="text-zinc-800 dark:text-zinc-200">Fill &amp; copy</strong>
+            , answer the slots, then paste in Cursor / ChatGPT / Claude
+          </li>
         </ol>
       </header>
 
@@ -96,7 +136,9 @@ export function PromptDesk({
         </div>
 
         <p className="text-sm text-zinc-500">
-          Showing <strong className="text-zinc-800 dark:text-zinc-200">{filtered.length}</strong> prompt
+          Showing{" "}
+          <strong className="text-zinc-800 dark:text-zinc-200">{filtered.length}</strong>{" "}
+          prompt
           {filtered.length === 1 ? "" : "s"}
           {query.trim() ? ` for “${query.trim()}”` : ""}
         </p>
@@ -111,7 +153,13 @@ export function PromptDesk({
 
         {filtered.map((item) => {
           const isOpen = openId === item.id;
+          const isFill = fillId === item.id;
           const isCopied = copiedId === item.id;
+          const filledPreview =
+            isFill && item.inputFields.length > 0
+              ? fillPromptBody(item.promptBody, item.inputFields, fieldValues)
+              : item.promptBody;
+
           return (
             <li
               key={item.id}
@@ -132,27 +180,66 @@ export function PromptDesk({
                   </p>
                 </div>
 
-                <div className="flex shrink-0 gap-2">
+                <div className="flex shrink-0 flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setOpenId(isOpen ? null : item.id)}
+                    onClick={() => setOpenId(isOpen && !isFill ? null : item.id)}
                     className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-900"
                   >
-                    {isOpen ? "Hide" : "Preview"}
+                    {isOpen && !isFill ? "Hide" : "Preview"}
                   </button>
+                  {item.inputFields.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openFill(item)}
+                      className="rounded-lg border border-teal-700/40 px-3 py-2 text-sm font-medium text-teal-800 hover:bg-teal-50 dark:border-teal-500/40 dark:text-teal-300 dark:hover:bg-teal-950"
+                    >
+                      {isFill ? "Close fill" : "Fill & copy"}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => copyPrompt(item)}
+                    onClick={() => (isFill ? copyFilled(item) : copyRaw(item))}
                     className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800"
                   >
-                    {isCopied ? "Copied!" : "Copy prompt"}
+                    {isCopied ? "Copied!" : isFill ? "Copy filled" : "Copy prompt"}
                   </button>
                 </div>
               </div>
 
-              {isOpen && (
+              {isFill && item.inputFields.length > 0 && (
+                <div className="mt-4 space-y-3 rounded-lg border border-teal-200 bg-teal-50/40 p-4 dark:border-teal-900 dark:bg-teal-950/30">
+                  <p className="text-sm font-medium text-teal-900 dark:text-teal-200">
+                    Fill YOUR INPUT, then click Copy filled
+                  </p>
+                  {item.inputFields.map((field) => (
+                    <label key={field.id} className="block space-y-1">
+                      <span className="text-sm text-zinc-700 dark:text-zinc-300">
+                        {field.label}
+                      </span>
+                      {field.multiline ? (
+                        <textarea
+                          value={fieldValues[field.id] ?? ""}
+                          onChange={(e) => setField(field.id, e.target.value)}
+                          rows={4}
+                          placeholder="Paste here…"
+                          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none ring-teal-600/20 focus:ring-4 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+                        />
+                      ) : (
+                        <input
+                          value={fieldValues[field.id] ?? ""}
+                          onChange={(e) => setField(field.id, e.target.value)}
+                          className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none ring-teal-600/20 focus:ring-4 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {(isOpen || isFill) && (
                 <pre className="mt-4 max-h-80 overflow-auto rounded-lg bg-zinc-950 p-4 text-xs leading-relaxed whitespace-pre-wrap text-zinc-100">
-                  {item.promptBody}
+                  {filledPreview}
                 </pre>
               )}
             </li>

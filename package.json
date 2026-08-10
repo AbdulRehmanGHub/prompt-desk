@@ -6,8 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "sync-prompts": "node scripts/sync-prompts.mjs"
   },
+
   "dependencies": {
     "next": "16.3.0",
     "react": "19.2.8",

@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Prompt Desk
 
-## Getting Started
+Search your personal prompt pack and copy any prompt in one click.
 
-First, run the development server:
+## Run
 
 ```bash
+cd prompt-desk
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How to use
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Type what you need in the search box (e.g. `error`, `PR`, `feature`)
+2. Optionally click a category chip
+3. Click **Copy prompt**
+4. Paste into Cursor, ChatGPT, or Claude
+5. Fill the `YOUR INPUT` section in the pasted text
 
-## Learn More
+## Where prompts live
 
-To learn more about Next.js, take a look at the following resources:
+Markdown files are in [`content/prompts/`](./content/prompts/).  
+They were copied from `../cursor-prompt-pack/prompts/`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+To refresh after editing the pack:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```powershell
+Remove-Item -Recurse -Force content\prompts
+Copy-Item -Recurse -Force ..\cursor-prompt-pack\prompts content\prompts
+```
 
-## Deploy on Vercel
+Then restart `npm run dev` if needed.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Stack
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js + TypeScript + Tailwind. No auth, no database, no API keys.

@@ -13,6 +13,8 @@ npm run dev
 
 Open http://localhost:3000
 
+Run the tests with `npm test` (needs Node 22.18 or newer).
+
 ## How to use
 
 1. Type what you need in the search box (e.g. `error`, `PR`, `feature`)

@@ -55,11 +55,11 @@ export function fillPromptBody(
 
   for (const field of fields) {
     const value = (values[field.id] ?? "").trim();
-    if (field.multiline) {
+    if (field.multiline && value) {
       lines.push(`- ${field.label}:`);
       lines.push("");
       lines.push("```");
-      lines.push(value || "PASTE HERE");
+      lines.push(value);
       lines.push("```");
       lines.push("");
     } else {

@@ -3,8 +3,12 @@
 import { useMemo, useState } from "react";
 import { fillPromptBody } from "@/lib/input-fields";
 import type { PromptItem } from "@/lib/prompts";
+import { searchPrompts } from "@/lib/search";
+import { useSavedFields, type FieldValues } from "@/lib/use-saved-fields";
 
 type CategoryOption = { key: string; label: string };
+
+const NO_VALUES: FieldValues = {};
 
 export function PromptDesk({
   prompts,
@@ -17,17 +21,16 @@ export function PromptDesk({
   const [category, setCategory] = useState<string>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [fillId, setFillId] = useState<string | null>(null);
-  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
+  const { saved, setField, clearFields } = useSavedFields();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return prompts.filter((p) => {
-      if (category !== "all" && p.categoryKey !== category) return false;
-      if (!q) return true;
-      return p.searchText.includes(q);
-    });
+  const { results: filtered, exact } = useMemo(() => {
+    const inCategory =
+      category === "all"
+        ? prompts
+        : prompts.filter((p) => p.categoryKey === category);
+    return searchPrompts(inCategory, query);
   }, [prompts, query, category]);
 
   function showToast(message: string, ms = 1800) {
@@ -55,7 +58,11 @@ export function PromptDesk({
   async function copyFilled(item: PromptItem) {
     const text =
       item.inputFields.length > 0
-        ? fillPromptBody(item.promptBody, item.inputFields, fieldValues)
+        ? fillPromptBody(
+            item.promptBody,
+            item.inputFields,
+            saved[item.id] ?? NO_VALUES,
+          )
         : item.promptBody;
     await writeClipboard(text, item.id, item.title);
   }
@@ -67,15 +74,6 @@ export function PromptDesk({
     }
     setFillId(item.id);
     setOpenId(item.id);
-    const next: Record<string, string> = {};
-    for (const f of item.inputFields) {
-      next[f.id] = fieldValues[f.id] ?? "";
-    }
-    setFieldValues((prev) => ({ ...prev, ...next }));
-  }
-
-  function setField(id: string, value: string) {
-    setFieldValues((prev) => ({ ...prev, [id]: value }));
   }
 
   return (
@@ -136,11 +134,21 @@ export function PromptDesk({
         </div>
 
         <p className="text-sm text-zinc-500">
-          Showing{" "}
-          <strong className="text-zinc-800 dark:text-zinc-200">{filtered.length}</strong>{" "}
-          prompt
-          {filtered.length === 1 ? "" : "s"}
-          {query.trim() ? ` for “${query.trim()}”` : ""}
+          {!exact && filtered.length > 0 ? (
+            <>
+              No exact match for “{query.trim()}”. Showing the{" "}
+              <strong className="text-zinc-800 dark:text-zinc-200">{filtered.length}</strong>{" "}
+              closest.
+            </>
+          ) : (
+            <>
+              Showing{" "}
+              <strong className="text-zinc-800 dark:text-zinc-200">{filtered.length}</strong>{" "}
+              prompt
+              {filtered.length === 1 ? "" : "s"}
+              {query.trim() ? ` for “${query.trim()}”` : ""}
+            </>
+          )}
         </p>
       </div>
 
@@ -155,9 +163,10 @@ export function PromptDesk({
           const isOpen = openId === item.id;
           const isFill = fillId === item.id;
           const isCopied = copiedId === item.id;
+          const values = saved[item.id] ?? NO_VALUES;
           const filledPreview =
             isFill && item.inputFields.length > 0
-              ? fillPromptBody(item.promptBody, item.inputFields, fieldValues)
+              ? fillPromptBody(item.promptBody, item.inputFields, values)
               : item.promptBody;
 
           return (
@@ -209,9 +218,23 @@ export function PromptDesk({
 
               {isFill && item.inputFields.length > 0 && (
                 <div className="mt-4 space-y-3 rounded-lg border border-teal-200 bg-teal-50/40 p-4 dark:border-teal-900 dark:bg-teal-950/30">
-                  <p className="text-sm font-medium text-teal-900 dark:text-teal-200">
-                    Fill YOUR INPUT, then click Copy filled
-                  </p>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium text-teal-900 dark:text-teal-200">
+                        Fill YOUR INPUT, then click Copy filled
+                      </p>
+                      <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                        Saved in this browser only, for this prompt.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => clearFields(item.id)}
+                      className="shrink-0 text-sm font-medium text-teal-800 underline underline-offset-4 dark:text-teal-300"
+                    >
+                      Clear
+                    </button>
+                  </div>
                   {item.inputFields.map((field) => (
                     <label key={field.id} className="block space-y-1">
                       <span className="text-sm text-zinc-700 dark:text-zinc-300">
@@ -219,16 +242,16 @@ export function PromptDesk({
                       </span>
                       {field.multiline ? (
                         <textarea
-                          value={fieldValues[field.id] ?? ""}
-                          onChange={(e) => setField(field.id, e.target.value)}
+                          value={values[field.id] ?? ""}
+                          onChange={(e) => setField(item.id, field.id, e.target.value)}
                           rows={4}
                           placeholder="Paste here…"
                           className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none ring-teal-600/20 focus:ring-4 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
                         />
                       ) : (
                         <input
-                          value={fieldValues[field.id] ?? ""}
-                          onChange={(e) => setField(field.id, e.target.value)}
+                          value={values[field.id] ?? ""}
+                          onChange={(e) => setField(item.id, field.id, e.target.value)}
                           className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 outline-none ring-teal-600/20 focus:ring-4 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
                         />
                       )}

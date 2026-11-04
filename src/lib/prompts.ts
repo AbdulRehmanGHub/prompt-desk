@@ -14,7 +14,6 @@ export type PromptItem = {
   /** Full text starting at ## PROMPT — what gets copied */
   promptBody: string;
   inputFields: InputField[];
-  searchText: string;
 };
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -62,9 +61,6 @@ function parsePromptFile(
     fileName,
     promptBody,
     inputFields,
-    searchText: [title, whenToUse, category, promptBody, fileName]
-      .join("\n")
-      .toLowerCase(),
   };
 }
 
